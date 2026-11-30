@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react'
 
+// Importamos el hook para leer y modificar los parametros de la URL.
+import { useNavigate, useSearchParams } from 'react-router'
+
 import { CalendarDays, Clock, Users, Search, Plus, Trash2, } from 'lucide-react'
 
 import type { Booking, BookingStatus } from '../types/booking'
@@ -48,6 +51,19 @@ function getStatusStyles(status: BookingStatus) {
 }
 
 function Reservas() {
+  // Recuperamos los parametros que llegan en la direccion URL.
+  const [searchParams, setSearchParams ] = useSearchParams()
+
+  // Preparamos la navegacion para poder regresar a otra pagina.
+  const navigate = useNavigate()
+
+  // Obtenemos el identificador de la reserva que queremos editar.
+  const bookingIdParam = searchParams.get('editar')
+
+  // Comprobamos si la edicion comenzo desde el calendario.
+  const [returnToCalendar, setReturnToCalendar] = useState(
+    () => searchParams.get('origen') === 'calendario'
+  )
   // Recuperamos primero los clientes registrados.
   // Necesitamos tenerlos disponibles antes de cargar las reservas.
   const [clients] = useState<Client[]>(() => {
@@ -66,6 +82,11 @@ function Reservas() {
     getBookingsWithRelations(clients, services, initialBookings)
   )
 
+  // Buscamos la reserva solicitada en la direccion URL.
+  const bookingToEdit = bookingIdParam
+    ? bookings.find((booking) => booking.id === Number(bookingIdParam))
+    : undefined
+
   // Guardamos las reservas cuando cambian sus datos.
   useEffect(() => {
 
@@ -76,11 +97,13 @@ function Reservas() {
 
 
   // Controla si mostramos el formulario.
-  const [isFormOpen, setIsFormOpen] = useState(false)
+  const [isFormOpen, setIsFormOpen] = useState(Boolean(bookingToEdit))
 
   // Guarda la reserva que estamos editando.
   // Si es null, estamos creando una reserva nueva.
-  const [editingBooking, setEditingBooking] = useState<Booking | null>(null)
+  const [editingBooking, setEditingBooking] = useState<Booking | null>(
+    bookingToEdit ?? null
+  )
 
   // Texto introducido en el buscador.
   const [searchTerm, setSearchTerm] = useState('')
@@ -159,6 +182,10 @@ function Reservas() {
       message: 'Reserva actualizada correctamente',
       type: 'success',
     })
+    // Si la edicion comenzo desde el calendario, regresamos a el.
+    if (returnToCalendar) {
+      navigate('/calendario')
+    }
   }
 
   // Abre el formulario con los datos de la reserva seleccionada.
@@ -166,6 +193,21 @@ function Reservas() {
     setEditingBooking(booking)
     setIsFormOpen(true)
   }
+  // Comprueba si hemos llegado desde el calendario para editar una reserva.
+  useEffect(() => {
+    // Si la URL no contiene un identificador, no hacemos nada.
+    if (!bookingIdParam) return
+
+    // Eliminamos el parámetro de la URL para evitar repetir la acción.
+    setSearchParams((currentParams) => {
+      const nextParams = new URLSearchParams(currentParams)
+      // Eliminamos el identificador de la reserva.
+      nextParams.delete('editar')
+      // Eliminamos tambien el origen de la navegacion.
+      nextParams.delete('origen')
+      return nextParams
+    }, { replace: true })
+  }, [bookingIdParam, setSearchParams])
 
   // Elimina una reserva de la lista.
   function handleDeleteBooking(id: number) {
@@ -256,7 +298,14 @@ function Reservas() {
       <div className="mb-6 flex justify-end">
         <button
           type="button"
-          onClick={() => setIsFormOpen(true)}
+          onClick={() => {
+            // Limpiamos cualquier reserva que estuviera seleccionada para editar.
+            setEditingBooking(null)
+            // Indicamos que estamos creando una reserva nueva.
+            setReturnToCalendar(false)
+            // Abrimos el formulario en modo creacion.
+            setIsFormOpen(true)
+          }}
           className="flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
         >
           <Plus size={18} />
@@ -283,6 +332,7 @@ function Reservas() {
             onCancel={() => {
               setIsFormOpen(false)
               setEditingBooking(null)
+              setReturnToCalendar(false)
             }}
           />
         </div>
