@@ -1,75 +1,76 @@
-# React + TypeScript + Vite
+# Booking App
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Aplicación web de gestión de reservas y citas desarrollada con React y TypeScript. Está diseñada como proyecto de portfolio y permite gestionar clientes, servicios y reservas desde una interfaz sencilla e intuitiva.
 
-Currently, two official plugins are available:
+## Características principales
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **Dashboard:** panel principal con información y estadísticas.
+- **Reservas:** creación, edición, consulta y cancelación de reservas.
+- **Clientes:** gestión de clientes, búsqueda e historial de reservas.
+- **Servicios:** creación y edición de servicios, precios, duración y estado.
+- **Calendario:** visualización de reservas en tres modalidades:
+  - Vista mensual.
+  - Vista semanal.
+  - Vista diaria.
+- **Gestión de estados:** reservas pendientes, confirmadas y canceladas.
+- **Persistencia de datos:** almacenamiento local mediante `localStorage`.
+- **Navegación:** interfaz organizada con menú lateral y diferentes secciones.
 
-## React Compiler
+## Tecnologías utilizadas
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- React
+- TypeScript
+- Vite
+- Tailwind CSS
+- React Router
+- Lucide React
+- Recharts
+- localStorage
 
-## Expanding the ESLint configuration
+## Instalación y ejecución
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+### Requisitos previos
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+- Node.js
+- npm
+- Git
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+### 1. Clonar el repositorio
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+git clone URL_DE_TU_REPOSITORIO
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+### 2. Entrar en la carpeta del proyecto
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+cd booking-app
 ```
+
+### 3. Instalar dependencias
+
+```bash
+npm install
+```
+
+### 4. Iniciar el servidor de desarrollo
+
+```bash
+npm run dev
+```
+
+Vite mostrará la dirección local para abrir la aplicación en el navegador.
+
+### 5. Generar la versión de producción
+
+```bash
+npm run build
+```
+
+## Estado del proyecto
+
+Proyecto en desarrollo. Se están incorporando progresivamente nuevas funcionalidades y mejoras en la gestión de reservas.
+
+## Autor
+
+Proyecto personal desarrollado como parte de mi formación en Desarrollo Full Stack.
