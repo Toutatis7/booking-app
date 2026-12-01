@@ -1,0 +1,85 @@
+
+/*
+ * BOOKING SAAS - BACKEND
+ * Nuestro primer servidor utilizando Node.js y Express.
+ */
+
+// Importamos Express para crear nuestro servidor HTTP.
+import express from 'express'
+
+// Importamos CORS para permitir futuras peticiones desde React.
+import cors from 'cors'
+
+// Importamos dotenv para leer las variables de entorno.
+import dotenv from 'dotenv'
+
+// Importamos nuestra instancia de Prisma.
+import { prisma } from './lib/prisma.js'
+
+// Cargamos las variables definidas en el archivo .env.
+dotenv.config()
+
+// Creamos nuestra aplicación Express.
+const app = express()
+
+// Definimos el puerto del servidor.
+// Si PORT no está definido, utilizamos el puerto 3000.
+const PORT = process.env.PORT || 3000
+
+// Permitimos las peticiones desde otros orígenes.
+app.use(cors())
+
+// Permitimos recibir y procesar datos en formato JSON.
+app.use(express.json())
+
+// --------------------------------------------------
+// RUTA DE COMPROBACIÓN (HEALTH CHECK)
+// --------------------------------------------------
+
+// Definimos una ruta GET para comprobar que la API funciona.
+app.get('/api/health', (_req, res) => {
+  // Respondemos con código HTTP 200 (operación correcta).
+  res.status(200).json({
+    status: 'ok',
+    message: 'Booking API funcionando',
+  })
+})
+
+// --------------------------------------------------
+// RUTA DE COMPROBACIÓN DE POSTGRESQL
+// --------------------------------------------------
+
+// Comprobamos que Express puede consultar PostgreSQL.
+app.get('/api/health/database', async (_req, res) => {
+  try {
+    // Ejecutamos una consulta SQL sencilla.
+    await prisma.$queryRaw`SELECT 1`
+
+    // Respondemos indicando que la base de datos funciona.
+    res.status(200).json({
+      status: 'ok',
+      database: 'connected',
+      message: 'Conexión con PostgreSQL correcta',
+    })
+  } catch (error) {
+    // Mostramos el error en la terminal.
+    console.error('Error de conexión con PostgreSQL:', error)
+
+    // Informamos de que la base de datos no está disponible.
+    res.status(500).json({
+      status: 'error',
+      database: 'disconnected',
+      message: 'No se pudo conectar con PostgreSQL',
+    })
+  }
+})
+
+// --------------------------------------------------
+// INICIAR SERVIDOR
+// --------------------------------------------------
+
+// Ponemos el servidor a escuchar peticiones HTTP.
+app.listen(PORT, () => {
+  // Mostramos un mensaje en la terminal.
+  console.log(`Booking API funcionando en http://localhost:${PORT}`)
+})

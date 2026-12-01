@@ -1,0 +1,11 @@
+node_modules
+# Keep environment variables out of version control
+.env
+
+/generated/prisma
+
+# Archivos auxiliares generados por Prisma para asistentes de programación
+.agents/
+.claude/
+.windsurf/
+skills-lock.json

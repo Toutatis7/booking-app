@@ -1,0 +1,101 @@
+// --------------------------------------------------
+// GENERADOR DEL CLIENTE PRISMA
+// --------------------------------------------------
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+// --------------------------------------------------
+// BASE DE DATOS
+// --------------------------------------------------
+
+datasource db {
+  provider = "postgresql"
+}
+
+// --------------------------------------------------
+// ROLES DE USUARIO
+// --------------------------------------------------
+
+enum UserRole {
+  OWNER       // Propietario de la empresa.
+  ADMIN       // Administrador de la empresa.
+  STAFF       // Empleado con permisos limitados.
+  SUPER_ADMIN // Administrador global de la plataforma.
+}
+
+// --------------------------------------------------
+// EMPRESAS
+// --------------------------------------------------
+
+model Company {
+  // Identificador único de la empresa.
+  id String @id @default(cuid())
+
+  // Nombre comercial de la empresa.
+  name String
+
+  // Identificador legible para las direcciones web.
+  // Ejemplo: clinica-alzira.
+  slug String @unique
+
+  // Correo electrónico de contacto.
+  email String?
+
+  // Teléfono de contacto.
+  phone String?
+
+  // Indica si la empresa está activa.
+  isActive Boolean @default(true)
+
+  // Fecha de creación del registro.
+  createdAt DateTime @default(now())
+
+  // Fecha de última modificación.
+  updatedAt DateTime @updatedAt
+
+  // Relación: una empresa puede tener muchos usuarios.
+  users User[]
+}
+
+// --------------------------------------------------
+// USUARIOS
+// --------------------------------------------------
+
+model User {
+  // Identificador único del usuario.
+  id String @id @default(cuid())
+
+  // Nombre completo.
+  name String
+
+  // Correo electrónico único en toda la plataforma.
+  email String @unique
+
+  // Contraseña almacenada mediante hash, nunca en texto plano.
+  passwordHash String
+
+  // Rol y permisos del usuario.
+  role UserRole @default(STAFF)
+
+  // Empresa a la que pertenece.
+  // Es opcional para permitir administradores globales.
+  companyId String?
+
+  // Indica si el usuario puede acceder.
+  isActive Boolean @default(true)
+
+  // Fecha de creación.
+  createdAt DateTime @default(now())
+
+  // Fecha de última modificación.
+  updatedAt DateTime @updatedAt
+
+  // Relación con la empresa.
+  company Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+
+  // Índice para localizar usuarios por empresa.
+  @@index([companyId])
+}
