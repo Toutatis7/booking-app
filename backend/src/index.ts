@@ -13,8 +13,14 @@ import cors from 'cors'
 // Importamos dotenv para leer las variables de entorno.
 import dotenv from 'dotenv'
 
+// Importamos el middleware que permite leer las cookies HTTP.
+import cookieParser from 'cookie-parser'
+
 // Importamos nuestra instancia de Prisma.
 import { prisma } from './lib/prisma.js'
+
+// Importamos las rutas de autenticación.
+import authRouter from './routes/auth.routes.js'
 
 // Cargamos las variables definidas en el archivo .env.
 dotenv.config()
@@ -31,6 +37,13 @@ app.use(cors())
 
 // Permitimos recibir y procesar datos en formato JSON.
 app.use(express.json())
+
+// Permitimos que Express pueda leer las cookies recibidas.
+app.use(cookieParser())
+
+// Registramos las rutas de autenticación.
+// Todas las rutas comenzarán por /api/auth.
+app.use('/api/auth', authRouter)
 
 // --------------------------------------------------
 // RUTA DE COMPROBACIÓN (HEALTH CHECK)
