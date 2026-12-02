@@ -7,6 +7,9 @@ import {
 
 import DashboardLayout from './components/layout/DashboardLayout'
 
+// Componente temporal para comprobar la conexión con Express.
+import ApiConnectionTest from './components/ApiConnectionTest'
+
 // Importamos nuestras páginas.
 import Dashboard from './pages/Dashboard'
 import Calendario from './pages/Calendario'
@@ -42,6 +45,12 @@ function App() {
 
           {/* Configuración */}
           <Route path="/configuracion" element={<Configuracion />} />
+
+          {/* Prueba temporal de conexión con el backend */}
+          <Route
+            path="/conexion-backend"
+            element={<ApiConnectionTest />}
+          />
 
         </Route>
 
