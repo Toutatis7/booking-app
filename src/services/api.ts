@@ -60,13 +60,12 @@ export async function apiRequest<T>(
   }
 
   // Realizamos la petición al backend.
-  const response = await fetch(
-    `${API_BASE_URL}${endpoint}`,
-    {
-      ...options,
-      headers,
-    },
-  )
+  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    ...options,
+    credentials: 'include', // Incluimos cookies para autenticación.
+    // Enviamos las cabeceras HTTP preparadas anteriormente.
+    headers,
+  })
 
   // Comprobamos si el servidor ha respondido con un error.
   if (!response.ok) {
