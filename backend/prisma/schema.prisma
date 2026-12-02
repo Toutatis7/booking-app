@@ -58,6 +58,7 @@ model Company {
 
   // Relación: una empresa puede tener muchos usuarios.
   users User[]
+  clients Client[]
 }
 
 // --------------------------------------------------
@@ -98,4 +99,41 @@ model User {
 
   // Índice para localizar usuarios por empresa.
   @@index([companyId])
+}
+
+
+// --------------------------------------------------
+// CLIENTES
+// --------------------------------------------------
+
+model Client {
+  // Identificador único del cliente.
+  id String @id @default(cuid())
+
+  // Nombre completo del cliente.
+  name String
+
+  // Datos de contacto opcionales.
+  email String?
+  phone String?
+
+  // Notas internas sobre el cliente.
+  notes String?
+
+  // Permite desactivar un cliente sin eliminarlo.
+  isActive Boolean @default(true)
+
+  // Empresa propietaria del cliente.
+  companyId String
+
+  // Fechas de creación y actualización.
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relación obligatoria con la empresa.
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  // Índices para buscar clientes dentro de una empresa.
+  @@index([companyId])
+  @@index([companyId, name])
 }

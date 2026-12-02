@@ -4,20 +4,26 @@
  *
  * Comprueba que las peticiones a rutas privadas
  * contienen un token JWT válido.
+ *
+ * Además, consulta PostgreSQL para recuperar
+ * los datos actuales del usuario.
  */
 
 // Importamos los tipos de Express.
 import type { Request, Response, NextFunction } from 'express'
 
-// Importamos JWT para verificar los tokens.
+import 'cookie-parser'
+
+// Importamos JWT para verificar el token.
 import jwt from 'jsonwebtoken'
 
+// Importamos nuestra conexión con Prisma.
+import { prisma } from '../lib/prisma.js'
+
 // --------------------------------------------------
-// TIPO DE DATOS DEL TOKEN
+// ESTRUCTURA DE LOS DATOS DE AUTENTICACIÓN
 // --------------------------------------------------
 
-// Define la información que esperamos encontrar
-// dentro del token JWT.
 export interface AuthPayload {
   userId: string
   companyId: string | null
@@ -28,16 +34,16 @@ export interface AuthPayload {
 // MIDDLEWARE DE AUTENTICACIÓN
 // --------------------------------------------------
 
-export function authenticate(
+export async function authenticate(
   req: Request,
   res: Response,
   next: NextFunction,
-): void {
+): Promise<void> {
 
-  // Recuperamos el token de la cookie.
+  // Recuperamos la cookie que contiene el JWT.
   const token = req.cookies?.booking_token
 
-  // Si no existe el token, rechazamos la petición.
+  // Si no existe el token, no hay sesión.
   if (!token) {
     res.status(401).json({
       status: 'error',
@@ -46,10 +52,10 @@ export function authenticate(
     return
   }
 
-  // Recuperamos el secreto utilizado para firmar los JWT.
+  // Recuperamos la clave secreta utilizada para firmar JWT.
   const jwtSecret = process.env.JWT_SECRET
 
-  // Comprobamos que el secreto esté configurado.
+  // Comprobamos que exista la configuración.
   if (!jwtSecret) {
     res.status(500).json({
       status: 'error',
@@ -58,13 +64,18 @@ export function authenticate(
     return
   }
 
+  // ------------------------------------------------
+  // 1. VERIFICAR EL TOKEN JWT
+  // ------------------------------------------------
+
+  let decoded: jwt.JwtPayload
+
   try {
+    // Comprobamos la firma y la validez del token.
+    const verified = jwt.verify(token, jwtSecret)
 
-    // Verificamos la firma y la validez del token.
-    const decoded = jwt.verify(token, jwtSecret)
-
-    // Comprobamos que el contenido sea un objeto.
-    if (typeof decoded === 'string') {
+    // El contenido debe ser un objeto, no un texto.
+    if (typeof verified === 'string') {
       res.status(401).json({
         status: 'error',
         message: 'Token no válido',
@@ -72,42 +83,95 @@ export function authenticate(
       return
     }
 
-    // Recuperamos los datos del token.
-    const userId = decoded.sub
-    const companyId = decoded.companyId
-    const role = decoded.role
-
-    // Comprobamos que contenga los datos necesarios.
-    if (
-      typeof userId !== 'string' ||
-      (companyId !== null && typeof companyId !== 'string') ||
-      typeof role !== 'string'
-    ) {
-      res.status(401).json({
-        status: 'error',
-        message: 'Contenido del token no válido',
-      })
-      return
-    }
-
-    // Guardamos los datos autenticados en res.locals.
-    // Los siguientes controladores podrán utilizarlos.
-    res.locals.auth = {
-      userId,
-      companyId,
-      role,
-    } satisfies AuthPayload
-
-    // Continuamos con la siguiente función de Express.
-    next()
+    decoded = verified
 
   } catch {
-
-    // Si el token ha caducado o no es válido,
-    // impedimos el acceso.
+    // El token es inválido o ha caducado.
     res.status(401).json({
       status: 'error',
       message: 'Sesión no válida o expirada',
     })
+    return
+  }
+
+  // Recuperamos el identificador del usuario del token.
+  const userId = decoded.sub
+
+  // Comprobamos que exista y sea válido.
+  if (typeof userId !== 'string') {
+    res.status(401).json({
+      status: 'error',
+      message: 'Identificador de usuario no válido',
+    })
+    return
+  }
+
+  // ------------------------------------------------
+  // 2. CONSULTAR EL USUARIO EN POSTGRESQL
+  // ------------------------------------------------
+
+  try {
+
+    // Buscamos el usuario directamente en la base de datos.
+    const user = await prisma.user.findUnique({
+      where: {
+        id: userId,
+      },
+      select: {
+        id: true,
+        role: true,
+        companyId: true,
+        isActive: true,
+
+        // También comprobamos el estado de su empresa.
+        company: {
+          select: {
+            isActive: true,
+          },
+        },
+      },
+    })
+
+    // Si el usuario no existe o está desactivado,
+    // rechazamos el acceso.
+    if (!user || !user.isActive) {
+      res.status(401).json({
+        status: 'error',
+        message: 'El usuario no existe o está desactivado',
+      })
+      return
+    }
+
+    // Si pertenece a una empresa desactivada,
+    // no permitimos continuar.
+    if (user.companyId && !user.company?.isActive) {
+      res.status(403).json({
+        status: 'error',
+        message: 'La empresa no está activa',
+      })
+      return
+    }
+
+    // ------------------------------------------------
+    // 3. GUARDAR LOS DATOS ACTUALES DEL USUARIO
+    // ------------------------------------------------
+
+    // Utilizamos los datos de PostgreSQL,
+    // no los datos de rol o empresa del JWT.
+    res.locals.auth = {
+      userId: user.id,
+      companyId: user.companyId,
+      role: user.role,
+    } satisfies AuthPayload
+
+    // El usuario está autenticado.
+    // Continuamos con el siguiente middleware.
+    next()
+
+  } catch (error) {
+
+    // Si falla la consulta a PostgreSQL,
+    // trasladamos el error a Express.
+    next(error)
   }
 }

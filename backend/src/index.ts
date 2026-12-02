@@ -22,6 +22,9 @@ import { prisma } from './lib/prisma.js'
 // Importamos las rutas de autenticación.
 import authRouter from './routes/auth.routes.js'
 
+// Importamos las rutas de gestión de clientes.
+import clientsRouter from './routes/clients.routes.js'
+
 // Cargamos las variables definidas en el archivo .env.
 dotenv.config()
 
@@ -44,6 +47,9 @@ app.use(cookieParser())
 // Registramos las rutas de autenticación.
 // Todas las rutas comenzarán por /api/auth.
 app.use('/api/auth', authRouter)
+
+// Registramos las rutas de clientes.
+app.use('/api/clients', clientsRouter)
 
 // --------------------------------------------------
 // RUTA DE COMPROBACIÓN (HEALTH CHECK)
