@@ -1,58 +1,94 @@
 
 import { useEffect, useState } from 'react'
 
-// Importamos los iconos que utilizamos en la pagina.
+// Iconos utilizados en la página.
 import { Search, Plus, Users, Pencil, Trash2 } from 'lucide-react'
 
-import type { Client } from '../types/client'
+// Tipos de datos de nuestros clientes.
+import type { Client, ClientInput } from '../types/client'
 
-// Importamos el tipo Booking para trabajar con las reservas.
+// Tipo de datos de las reservas.
 import type { Booking } from '../types/booking'
 
-// Recuperamos las reservas almacenadas en el navegador.
+// Recuperamos las reservas que todavía están almacenadas localmente.
 import { getStoredBookings } from '../services/bookingStorage'
 
+// Formulario de clientes.
 import ClientForm from '../components/clients/ClientForm'
 
+// Funciones para comunicarnos con la API de clientes.
 import {
-  getStoredClients,
-  saveClients,
-} from '../services/clientStorage'
+  getClients,
+  createClient,
+  updateClient,
+  deleteClient,
+} from '../services/client.service'
 
-// Datos temporales para comenzar.
-const initialClients: Client[] = [
-  {
-    id: 1,
-    name: 'Laura Martínez',
-    email: 'laura@email.com',
-    phone: '612345678',
-    createdAt: '2026-11-15',
-  },
-  {
-    id: 2,
-    name: 'Carlos García',
-    email: 'carlos@email.com',
-    phone: '623456789',
-    createdAt: '2026-11-16',
-  },
-  {
-    id: 3,
-    name: 'María López',
-    email: 'maria@email.com',
-    phone: '634567890',
-    createdAt: '2026-11-17',
-  },
-]
 
 function Clientes() {
-  // Estado de los clientes.
-  const [clients, setClients] = useState<Client[]>(() => {
-    return getStoredClients() ?? initialClients
-  })
-  // Guardamos los clientes cada vez que cambia el listado.
+  // --------------------------------------------------
+  // ESTADO DE LOS CLIENTES
+  // --------------------------------------------------
+
+  // Al principio no tenemos clientes cargados.
+  const [clients, setClients] = useState<Client[]>([])
+
+  // Controla si estamos esperando la respuesta del servidor.
+  const [isLoading, setIsLoading] = useState(true)
+
+  // Guarda posibles errores de comunicación con la API.
+  const [error, setError] = useState('')
+
+  // --------------------------------------------------
+  // CARGAR CLIENTES DESDE EL BACKEND
+  // --------------------------------------------------
+
   useEffect(() => {
-    saveClients(clients)
-  }, [clients])
+
+    // Evita actualizar el estado si el componente desaparece.
+    let isMounted = true
+
+    // Función asíncrona que consulta nuestra API.
+    async function loadClients() {
+      try {
+
+        // Solicitamos los clientes al backend.
+        const data = await getClients()
+
+        // Actualizamos el estado si el componente sigue activo.
+        if (isMounted) {
+          setClients(data)
+        }
+
+      } catch (error) {
+
+        // Mostramos el mensaje si se produce un error.
+        if (isMounted) {
+          setError(
+            error instanceof Error
+              ? error.message
+              : 'No se pudieron cargar los clientes'
+          )
+        }
+
+      } finally {
+
+        // Finalizamos el indicador de carga.
+        if (isMounted) {
+          setIsLoading(false)
+        }
+      }
+    }
+
+    // Ejecutamos la consulta.
+    void loadClients()
+
+    // Limpieza cuando el componente se desmonta.
+    return () => {
+      isMounted = false
+    }
+
+  }, [])
   // Controla la visibilidad del formulario.
   const [isFormOpen, setIsFormOpen] = useState(false)
 
@@ -70,59 +106,75 @@ function Clientes() {
   // Estado del buscador.
   const [searchTerm, setSearchTerm] = useState('')
 
-  // Registra un nuevo cliente.
-  function handleSaveClient(
-    clientData: Omit<Client, 'id' | 'createdAt'>
-  ) {
-    const newClient: Client = {
-      id:
-        clients.length > 0
-          ? Math.max(...clients.map((client) => client.id)) + 1
-          : 1,
-      ...clientData,
-      createdAt: new Date().toISOString().split('T')[0],
+  // Registra un nuevo cliente en la base de datos.
+  async function handleSaveClient(clientData: ClientInput) {
+    try {
+      // Limpiamos cualquier error anterior.
+      setError('')
+
+      // Enviamos los datos del nuevo cliente al backend.
+      const newClient = await createClient(clientData)
+
+      // Incorporamos el cliente recibido al listado de React.
+      setClients((currentClients) => [
+        ...currentClients,
+        newClient,
+      ])
+
+      // Cerramos el formulario.
+      setIsFormOpen(false)
+
+    } catch (error) {
+      // Mostramos cualquier error devuelto por la API.
+      setError(
+        error instanceof Error
+          ? error.message
+          : 'No se pudo crear el cliente'
+      )
     }
-
-    setClients((currentClients) => [
-      ...currentClients,
-      newClient,
-    ])
-
-    setIsFormOpen(false)
   }
 
   // Actualiza los datos de un cliente existente.
-  function handleUpdateClient(
-    updatedData: Omit<Client, 'id' | 'createdAt'>
-  ) {
-    // Comprobamos que existe un cliente seleccionado para editar.
+  async function handleUpdateClient(updatedData: ClientInput) {
+
+    // Comprobamos que existe un cliente seleccionado.
     if (!editingClient) {
       return
     }
 
-    // Recorremos el listado y buscamos el cliente que queremos modificar.
-    const updatedClients = clients.map((client) => {
+    try {
+      // Limpiamos cualquier error anterior.
+      setError('')
 
-      // Si encontramos el cliente seleccionado, creamos un objeto actualizado.
-      if (client.id === editingClient.id) {
-        return {
-          ...client, // Conservamos el id y la fecha de registro.
-          ...updatedData, // Sustituimos nombre, correo y teléfono.
-        }
-      }
+      // Enviamos los cambios al backend.
+      const updatedClient = await updateClient(
+        editingClient.id,
+        updatedData,
+      )
 
-      // Los demás clientes permanecen exactamente igual.
-      return client
-    })
+      // Sustituimos el cliente antiguo por el actualizado.
+      setClients((currentClients) =>
+        currentClients.map((client) =>
+          client.id === updatedClient.id
+            ? updatedClient
+            : client
+        )
+      )
 
-    // Actualizamos el estado con el nuevo listado.
-    setClients(updatedClients)
+      // Cerramos el formulario.
+      setIsFormOpen(false)
 
-    // Cerramos el formulario.
-    setIsFormOpen(false)
+      // Limpiamos el cliente seleccionado.
+      setEditingClient(null)
 
-    // Limpiamos el cliente seleccionado.
-    setEditingClient(null)
+    } catch (error) {
+      // Mostramos cualquier error devuelto por la API.
+      setError(
+        error instanceof Error
+          ? error.message
+          : 'No se pudo actualizar el cliente'
+      )
+    }
   }
 
   // Prepara el formulario para editar el cliente seleccionado.
@@ -145,7 +197,7 @@ function Clientes() {
 
     // Filtramos las reservas utilizando el identificador del cliente.
     const clientHistory = bookings.filter((booking) => {
-      return booking.clientId === client.id
+      return String(booking.clientId) === client.id
     })
 
     // Guardamos el cliente cuyo historial queremos consultar.
@@ -165,63 +217,81 @@ function Clientes() {
     setHistoryBookings([])
   }
   // Elimina un cliente utilizando su identificador.
-function handleDeleteClient(id: number) {
+  // Desactiva un cliente utilizando su identificador.
+  async function handleDeleteClient(id: string) {
 
-  // Buscamos el cliente que coincide con el identificador recibido.
-  const clientToDelete = clients.find((client) => client.id === id)
+    // Buscamos el cliente que coincide con el identificador recibido.
+    const clientToDelete = clients.find((client) => client.id === id)
 
-  // Si no encontramos el cliente, no continuamos.
-  if (!clientToDelete) {
-    return
-  }
+    // Si no encontramos el cliente, no continuamos.
+    if (!clientToDelete) {
+      return
+    }
 
-  // Recuperamos las reservas almacenadas en localStorage.
-  const storedBookings = getStoredBookings()
+    // Recuperamos las reservas antiguas almacenadas localmente.
+    const storedBookings = getStoredBookings()
 
-  // Si no hay reservas guardadas, utilizamos un array vacío.
-  const bookings: Booking[] = storedBookings ?? []
+    // Si no hay reservas, utilizamos un array vacío.
+    const bookings: Booking[] = storedBookings ?? []
 
-  // Buscamos las reservas que pertenecen al cliente seleccionado.
-  const clientBookings = bookings.filter((booking) => {
-    return booking.clientId === id
-  })
+    // Buscamos las reservas asociadas mediante el identificador.
+    const clientBookings = bookings.filter((booking) => {
+      return String(booking.clientId) === id
+    })
 
-  // Comprobamos si tiene alguna reserva pendiente o confirmada.
-  const hasActiveBookings = clientBookings.some((booking) => {
-    return (
-      booking.status === 'Confirmada' ||
-      booking.status === 'Pendiente'
+    // Comprobamos si tiene reservas pendientes o confirmadas.
+    const hasActiveBookings = clientBookings.some((booking) => {
+      return (
+        booking.status === 'Confirmada' ||
+        booking.status === 'Pendiente'
+      )
+    })
+
+    // Impedimos la operación si existen reservas activas.
+    if (hasActiveBookings) {
+      window.alert(
+        `No se puede eliminar a ${clientToDelete.name} porque tiene reservas pendientes o confirmadas.`
+      )
+
+      return
+    }
+
+    // Solicitamos confirmación antes de desactivar el cliente.
+    const confirmed = window.confirm(
+      `¿Estás seguro de que quieres eliminar a ${clientToDelete.name}?`
     )
-  })
 
-  // Si tiene reservas activas, impedimos eliminar al cliente.
-  if (hasActiveBookings) {
-    window.alert(
-      `No se puede eliminar a ${clientToDelete.name} porque tiene reservas pendientes o confirmadas. Cancela esas reservas antes de eliminar al cliente.`
-    )
+    // Si el usuario cancela, detenemos la operación.
+    if (!confirmed) {
+      return
+    }
 
-    return
+    try {
+      // Limpiamos cualquier error anterior.
+      setError('')
+
+      // Solicitamos al backend que desactive el cliente.
+      await deleteClient(id)
+
+      // Retiramos el cliente del listado visible.
+      setClients((currentClients) =>
+        currentClients.filter((client) => client.id !== id)
+      )
+
+      // Cerramos su historial si estaba abierto.
+      if (historyClient?.id === id) {
+        handleCloseHistory()
+      }
+
+    } catch (error) {
+      // Mostramos cualquier error devuelto por la API.
+      setError(
+        error instanceof Error
+          ? error.message
+          : 'No se pudo desactivar el cliente'
+      )
+    }
   }
-
-  // Solicitamos confirmación antes de eliminar el registro.
-  const confirmed = window.confirm(
-    `¿Estás seguro de que quieres eliminar a ${clientToDelete.name}?`
-  )
-
-  // Si el usuario cancela, detenemos la operación.
-  if (!confirmed) {
-    return
-  }
-
-  // Creamos un nuevo array excluyendo al cliente seleccionado.
-  const updatedClients = clients.filter((client) => {
-    return client.id !== id
-  })
-
-  // Actualizamos el estado de React.
-  // El useEffect que ya tenemos guardará los cambios en localStorage.
-  setClients(updatedClients)
-}
 
   // Filtramos los clientes según la búsqueda.
   const filteredClients = clients.filter((client) => {
@@ -257,6 +327,15 @@ function handleDeleteClient(id: number) {
           Nuevo cliente
         </button>
       </div>
+      {/* Mensaje de error de comunicación con el backend. */}
+      {error && (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
+          {error}
+        </div>
+      )}
 
       {/* Mostramos el formulario cuando queremos crear o editar. */}
       {isFormOpen && (
@@ -346,77 +425,93 @@ function handleDeleteClient(id: number) {
               </tr>
             </thead>
 
+            {/* Hola */}
             <tbody className="divide-y divide-slate-100">
-              {filteredClients.map((client) => (
-                <tr
-                  key={client.id}
-                  className="transition hover:bg-slate-50"
-                >
-                  <td className="px-6 py-4">
-                    <div className="font-medium text-slate-800">
-                      {client.name}
-                    </div>
+
+              {/* Mientras esperamos la respuesta del backend. */}
+              {isLoading ? (
+                <tr>
+                  <td
+                    colSpan={5}
+                    className="px-6 py-10 text-center text-sm text-slate-500"
+                  >
+                    Cargando clientes...
                   </td>
-
-                  <td className="px-6 py-4 text-sm text-slate-600">
-                    {client.email}
-                  </td>
-
-                  <td className="px-6 py-4 text-sm text-slate-600">
-                    {client.phone}
-                  </td>
-
-                  <td className="px-6 py-4 text-sm text-slate-600">
-                    {new Date(
-                      `${client.createdAt}T00:00:00`
-                    ).toLocaleDateString('es-ES')}
-                  </td>
-                  
-                  {/* Columna con las acciones disponibles para cada cliente. */}
-                  <td className="px-6 py-4">
-
-                    {/* Agrupamos los botones para mantenerlos alineados. */}
-                    <div className="flex items-center gap-2">
-                      {/* Boton para consultar el historial de reservas del cliente. */}
-                      <button
-                        type="button"
-                        onClick={() => handleViewHistory(client)}
-                        className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-emerald-600 transition hover:bg-emerald-50"
-                        aria-label={`Ver historial de ${client.name}`}
-                      >
-                        <Users size={16} />
-                        Historial
-                      </button>
-
-                      {/* Botón para abrir el formulario de edición. */}
-                      <button
-                        type="button"
-                        onClick={() => handleEditClient(client)}
-                        className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-blue-600 transition hover:bg-blue-50"
-                        aria-label={`Editar cliente ${client.name}`}
-                      >
-                        <Pencil size={16} />
-                        Editar
-                      </button>
-
-                      {/* Botón para eliminar el cliente seleccionado. */}
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteClient(client.id)}
-                        className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-red-600 transition hover:bg-red-50"
-                        aria-label={`Eliminar cliente ${client.name}`}
-                      >
-                        <Trash2 size={16} />
-                        Eliminar
-                      </button>
-
-                    </div>
-                  </td>
-
                 </tr>
-              ))}
 
-              {filteredClients.length === 0 && (
+              ) : filteredClients.length > 0 ? (
+
+                // Cuando tenemos clientes, mostramos sus registros.
+                filteredClients.map((client) => (
+                  <tr
+                    key={client.id}
+                    className="transition hover:bg-slate-50"
+                  >
+                    <td className="px-6 py-4">
+                      <div className="font-medium text-slate-800">
+                        {client.name}
+                      </div>
+                    </td>
+
+                    <td className="px-6 py-4 text-sm text-slate-600">
+                      {client.email}
+                    </td>
+
+                    <td className="px-6 py-4 text-sm text-slate-600">
+                      {client.phone}
+                    </td>
+
+                    <td className="px-6 py-4 text-sm text-slate-600">
+                      {new Date(
+                        `${client.createdAt}T00:00:00`
+                      ).toLocaleDateString('es-ES')}
+                    </td>
+
+                    {/* Acciones disponibles para cada cliente. */}
+                    <td className="px-6 py-4">
+                      <div className="flex items-center gap-2">
+
+                        {/* Consultar historial de reservas. */}
+                        <button
+                          type="button"
+                          onClick={() => handleViewHistory(client)}
+                          className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-emerald-600 transition hover:bg-emerald-50"
+                          aria-label={`Ver historial de ${client.name}`}
+                        >
+                          <Users size={16} />
+                          Historial
+                        </button>
+
+                        {/* Editar cliente. */}
+                        <button
+                          type="button"
+                          onClick={() => handleEditClient(client)}
+                          className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-blue-600 transition hover:bg-blue-50"
+                          aria-label={`Editar cliente ${client.name}`}
+                        >
+                          <Pencil size={16} />
+                          Editar
+                        </button>
+
+                        {/* Desactivar cliente. */}
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteClient(client.id)}
+                          className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-red-600 transition hover:bg-red-50"
+                          aria-label={`Eliminar cliente ${client.name}`}
+                        >
+                          <Trash2 size={16} />
+                          Eliminar
+                        </button>
+
+                      </div>
+                    </td>
+                  </tr>
+                ))
+
+              ) : (
+
+                // Cuando la búsqueda no encuentra resultados.
                 <tr>
                   <td
                     colSpan={5}
@@ -426,6 +521,7 @@ function handleDeleteClient(id: number) {
                   </td>
                 </tr>
               )}
+
             </tbody>
           </table>
         </div>

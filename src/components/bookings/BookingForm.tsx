@@ -85,7 +85,9 @@ function BookingForm({
   // Si es una reserva antigua, buscamos por su nombre.
   const initialClient = initialBooking
     ? existingClients.find(
-        (client) => client.id === initialBooking.clientId
+        (client) =>
+          initialBooking.clientId !== undefined &&
+          client.id === String(initialBooking.clientId)
       ) ??
       existingClients.find(
         (client) =>
@@ -174,7 +176,7 @@ function BookingForm({
 
     // Buscamos el cliente seleccionado mediante su identificador.
     const selectedClient = existingClients.find(
-      (client) => client.id === Number(clientId)
+      (client) => client.id === clientId
     )
 
     // Comprobamos que se haya seleccionado un cliente registrado.

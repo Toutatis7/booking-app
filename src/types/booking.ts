@@ -11,9 +11,9 @@ export type Booking = {
   id: number
 
   // Identificador del cliente registrado.
-  // Es opcional temporalmente para mantener la compatibilidad
-  // con las reservas antiguas que no tienen este dato.
-  clientId?: number
+  // Puede ser numerico en reservas antiguas de localStorage
+  // o de texto en clientes nuevos de PostgreSQL.
+  clientId?: string | number
 
   // Nombre del cliente.
   // Lo mantenemos para conservar las reservas antiguas

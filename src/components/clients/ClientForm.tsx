@@ -3,13 +3,13 @@ import { useState } from 'react'
 import type { SyntheticEvent } from 'react'
 import { X } from 'lucide-react'
 
-import type { Client } from '../../types/client'
+import type { Client, ClientInput } from '../../types/client'
 
 // Definimos las propiedades que recibirá el formulario.
 type ClientFormProps = {
   // onSave envía los datos del cliente al componente padre.
-  // Omit elimina el id y createdAt porque los genera el padre.
-  onSave: (client: Omit<Client, 'id' | 'createdAt'>) => void
+  // ClientInput contiene únicamente los datos que necesitamos enviar al backend.
+  onSave: (client: ClientInput) => void
 
   // onCancel permite cerrar el formulario sin guardar.
   onCancel: () => void
