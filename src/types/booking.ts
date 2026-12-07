@@ -1,36 +1,30 @@
-
-// Estados posibles de una reserva.
+// Estados posibles de una reserva en la interfaz.
 export type BookingStatus =
   | 'Confirmada'
   | 'Pendiente'
   | 'Cancelada'
 
-// Estructura de una reserva.
+// Estructura de una reserva en el frontend.
 export type Booking = {
-  // Identificador único de la reserva.
-  id: number
+  // Identificador único generado por PostgreSQL.
+  id: string
 
   // Identificador del cliente registrado.
-  // Puede ser numerico en reservas antiguas de localStorage
-  // o de texto en clientes nuevos de PostgreSQL.
-  clientId?: string | number
+  clientId: string
 
   // Nombre del cliente.
-  // Lo mantenemos para conservar las reservas antiguas
-  // y mostrar el nombre en los listados.
+
   client: string
 
-  // Servicio contratado o solicitado.
+  // Identificador del servicio contratado.
+  serviceId: string
+
+  // Nombre del servicio.
   service: string
-
-// Identificador del servicio asociado a la reserva.
-// Es opcional para mantener la compatibilidad con reservas antiguas.
-serviceId?: number
-
   // Fecha de la reserva en formato YYYY-MM-DD.
   date: string
 
-  // Hora de la reserva.
+  // Hora de la reserva en formato HH:mm.
   time: string
 
   // Estado actual de la reserva.

@@ -1,11 +1,10 @@
-
 // Estados posibles de un servicio.
 export type ServiceStatus = 'Activo' | 'Inactivo'
 
 // Estructura de datos que tendrá cada servicio.
 export type Service = {
-  // Identificador único del servicio.
-  id: number
+  // Identificador único generado por PostgreSQL.
+  id: string
 
   // Nombre que identifica al servicio.
   name: string

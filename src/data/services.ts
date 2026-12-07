@@ -9,7 +9,7 @@ export const initialServices: Service[] = [
 
   {
     // Identificador único del servicio.
-    id: 1,
+    id: '1',
 
     // Nombre del servicio.
     name: 'Consulta general',
@@ -28,7 +28,7 @@ export const initialServices: Service[] = [
   },
 
   {
-    id: 2,
+    id: '2',
     name: 'Revisión',
     description: 'Revisión y seguimiento del estado del cliente.',
     duration: 45,
@@ -37,7 +37,7 @@ export const initialServices: Service[] = [
   },
 
   {
-    id: 3,
+    id: '3',
     name: 'Seguimiento',
     description: 'Consulta de seguimiento y valoración de resultados.',
     duration: 20,
@@ -46,7 +46,7 @@ export const initialServices: Service[] = [
   },
 
   {
-    id: 4,
+    id: '4',
     name: 'Evaluación inicial',
     description: 'Evaluación inicial antes de comenzar un tratamiento o servicio.',
     duration: 60,

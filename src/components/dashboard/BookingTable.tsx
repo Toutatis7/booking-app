@@ -1,9 +1,15 @@
 
+// Importamos los hooks para gestionar el estado y cargar datos.
+import { useEffect, useState } from 'react'
+
+// Importamos los iconos.
 import { CalendarDays, Clock } from 'lucide-react'
 
+// Importamos el tipo de estado de las reservas.
 import type { Booking, BookingStatus } from '../../types/booking'
 
-import { initialBookings } from '../../data/bookings'
+// Importamos la función que recupera las reservas desde PostgreSQL.
+import { getBookings } from '../../services/booking.service'
 
 // Devuelve los colores correspondientes a cada estado.
 function getStatusStyles(status: BookingStatus) {
@@ -20,6 +26,39 @@ function getStatusStyles(status: BookingStatus) {
 }
 
 function BookingTable() {
+  // Guardamos las reservas recuperadas desde PostgreSQL.
+  const [bookings, setBookings] = useState<Booking[]>([])
+
+  // Controlamos el estado de carga.
+  const [isLoading, setIsLoading] = useState(true)
+
+  // Guardamos posibles errores de comunicación con la API.
+  const [error, setError] = useState<string | null>(null)
+
+  // Cargamos las reservas cuando se muestra el Dashboard.
+  useEffect(() => {
+    async function loadBookings() {
+      try {
+        // Solicitamos las reservas al backend.
+        const loadedBookings = await getBookings()
+
+        // Actualizamos el estado del componente.
+        setBookings(loadedBookings)
+      } catch (error) {
+        // Guardamos el mensaje si falla la petición.
+        setError(
+          error instanceof Error
+            ? error.message
+            : 'No se pudieron cargar las reservas.'
+        )
+      } finally {
+        // Finalizamos la carga.
+        setIsLoading(false)
+      }
+    }
+
+    loadBookings()
+  }, [])
   return (
     <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
 
@@ -70,8 +109,31 @@ function BookingTable() {
           </thead>
 
           <tbody className="divide-y divide-slate-100">
+            {isLoading && (
+              <tr>
+                <td colSpan={5} className="px-6 py-6 text-center text-sm text-slate-500">
+                  Cargando reservas...
+                </td>
+              </tr>
+            )}
 
-            {initialBookings.map((booking: Booking) => (
+            {error && (
+              <tr>
+                <td colSpan={5} className="px-6 py-6 text-center text-sm text-red-600">
+                  {error}
+                </td>
+              </tr>
+            )}
+
+            {!isLoading && !error && bookings.length === 0 && (
+              <tr>
+                <td colSpan={5} className="px-6 py-6 text-center text-sm text-slate-500">
+                  Todavía no hay reservas registradas.
+                </td>
+              </tr>
+            )}
+
+            {bookings.map((booking) => (
               <tr
                 key={booking.id}
                 className="transition-colors hover:bg-slate-50"

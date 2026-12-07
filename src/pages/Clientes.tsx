@@ -10,8 +10,8 @@ import type { Client, ClientInput } from '../types/client'
 // Tipo de datos de las reservas.
 import type { Booking } from '../types/booking'
 
-// Recuperamos las reservas que todavía están almacenadas localmente.
-import { getStoredBookings } from '../services/bookingStorage'
+// Recuperamos las reservas desde PostgreSQL.
+import { getBookings } from '../services/booking.service'
 
 // Formulario de clientes.
 import ClientForm from '../components/clients/ClientForm'
@@ -185,26 +185,31 @@ function Clientes() {
     // Mostramos el formulario.
     setIsFormOpen(true)
   }
+  // Recupera el historial de reservas de un cliente desde PostgreSQL.
+  async function handleViewHistory(client: Client) {
+    try {
+      // Recuperamos todas las reservas desde el backend.
+      const bookings = await getBookings()
 
-  // Recupera el historial de reservas de un cliente.
-  function handleViewHistory(client: Client) {
+      // Filtramos las reservas utilizando el identificador real del cliente.
+      const clientHistory = bookings.filter(
+        (booking) => booking.clientId === client.id
+      )
 
-    // Recuperamos las reservas almacenadas en el navegador.
-    const storedBookings = getStoredBookings()
+      // Guardamos el cliente cuyo historial queremos consultar.
+      setHistoryClient(client)
 
-    // Si todavía no existen reservas, utilizamos un array vacío.
-    const bookings: Booking[] = storedBookings ?? []
+      // Guardamos las reservas encontradas.
+      setHistoryBookings(clientHistory)
 
-    // Filtramos las reservas utilizando el identificador del cliente.
-    const clientHistory = bookings.filter((booking) => {
-      return String(booking.clientId) === client.id
-    })
-
-    // Guardamos el cliente cuyo historial queremos consultar.
-    setHistoryClient(client)
-
-    // Guardamos las reservas encontradas.
-    setHistoryBookings(clientHistory)
+    } catch (error) {
+      // Mostramos el error si falla la consulta.
+      setError(
+        error instanceof Error
+          ? error.message
+          : 'No se pudo recuperar el historial de reservas.'
+      )
+    }
   }
 
   // Cierra el historial y limpia los datos temporales.
@@ -227,17 +232,12 @@ function Clientes() {
     if (!clientToDelete) {
       return
     }
-
-    // Recuperamos las reservas antiguas almacenadas localmente.
-    const storedBookings = getStoredBookings()
-
-    // Si no hay reservas, utilizamos un array vacío.
-    const bookings: Booking[] = storedBookings ?? []
-
-    // Buscamos las reservas asociadas mediante el identificador.
-    const clientBookings = bookings.filter((booking) => {
-      return String(booking.clientId) === id
-    })
+    // Recuperamos las reservas reales desde PostgreSQL.
+    const bookings = await getBookings()
+    // Buscamos las reservas asociadas al cliente.
+    const clientBookings = bookings.filter(
+      (booking) => booking.clientId === id
+    )
 
     // Comprobamos si tiene reservas pendientes o confirmadas.
     const hasActiveBookings = clientBookings.some((booking) => {

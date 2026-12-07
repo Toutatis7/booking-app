@@ -25,6 +25,13 @@ import authRouter from './routes/auth.routes.js'
 // Importamos las rutas de gestión de clientes.
 import clientsRouter from './routes/clients.routes.js'
 
+// Importamos las rutas de gestión de servicios.
+import servicesRouter from './routes/services.routes.js'
+
+// Importamos las rutas de gestión de reservas.
+import bookingsRouter from './routes/bookings.routes.js'
+
+
 // Cargamos las variables definidas en el archivo .env.
 dotenv.config()
 
@@ -50,6 +57,12 @@ app.use('/api/auth', authRouter)
 
 // Registramos las rutas de clientes.
 app.use('/api/clients', clientsRouter)
+
+// Registramos las rutas de servicios.
+app.use('/api/services', servicesRouter)
+
+// Registramos las rutas de reservas.
+app.use('/api/bookings', bookingsRouter)
 
 // --------------------------------------------------
 // RUTA DE COMPROBACIÓN (HEALTH CHECK)

@@ -1,23 +1,20 @@
-
-import { useState } from 'react'
+// useState permite gestionar los datos y estados de la página.
+// useEffect permite cargar los servicios cuando se abre la página.
+import { useEffect, useState } from 'react'
 
 // Importamos el tipo Service.
 import type { Service } from '../types/service'
 
 // Importamos las reservas iniciales.
-import { initialBookings } from '../data/bookings'
+import { getBookings } from '../services/booking.service'
 
-// Importamos la función que recupera las reservas guardadas.
-import { getStoredBookings } from '../services/bookingStorage'
-
-// Importamos los servicios iniciales.
-import { initialServices } from '../data/services'
-
-// Importamos las funciones de almacenamiento.
+// Importamos las operaciones de servicios contra la API.
 import {
-  getStoredServices,
-  saveServices,
-} from '../services/serviceStorage'
+  getServices,
+  createService,
+  updateService,
+  deleteService,
+} from '../services/service.service'
 
 // Iconos para las acciones.
 import { Plus, Pencil, Trash2 } from 'lucide-react'
@@ -35,21 +32,56 @@ function Servicios() {
   // Si vale null, significa que estamos creando uno nuevo.
   const [editingService, setEditingService] = useState<Service | null>(null)
 
-  // Cargamos los servicios guardados en el navegador.
-  // Si todavía no existen, utilizamos los servicios iniciales.
-  const [services, setServices] = useState<Service[]>(() => {
-    return getStoredServices() ?? initialServices
-  })
+  // Guarda los servicios recuperados desde PostgreSQL.
+  const [services, setServices] = useState<Service[]>([])
 
-  // Actualiza el estado y guarda los servicios en localStorage.
-  function handleSaveServices(updatedServices: Service[]) {
+  // Indica si estamos cargando los servicios desde la API.
+  const [isLoading, setIsLoading] = useState(true)
 
-    // Actualizamos el estado de React.
-    setServices(updatedServices)
+  // Indica si estamos guardando o modificando un servicio.
+  const [isSaving, setIsSaving] = useState(false)
 
-    // Persistimos los cambios.
-    saveServices(updatedServices)
-  }
+  // Guarda los posibles errores de comunicación con la API.
+  const [error, setError] = useState<string | null>(null)
+
+    // Carga los servicios registrados en PostgreSQL.
+  useEffect(() => {
+
+    // Recuperamos los servicios mediante la API.
+    async function loadServices() {
+      try {
+        // Activamos el indicador de carga.
+        setIsLoading(true)
+
+        // Limpiamos cualquier error anterior.
+        setError(null)
+
+        // Solicitamos los servicios al backend.
+        const loadedServices = await getServices()
+
+        // Actualizamos el estado de React.
+        setServices(loadedServices)
+
+      } catch (error) {
+
+        // Mostramos un mensaje comprensible si falla la petición.
+        setError(
+          error instanceof Error
+            ? error.message
+            : 'No se pudieron cargar los servicios.'
+        )
+
+      } finally {
+
+        // Desactivamos el indicador de carga.
+        setIsLoading(false)
+      }
+    }
+
+    // Ejecutamos la carga inicial.
+    loadServices()
+
+  }, [])
 
   // Prepara el formulario para crear un servicio.
   function handleOpenCreateForm() {
@@ -72,41 +104,79 @@ function Servicios() {
   }
 
   // Procesa el guardado, tanto al crear como al editar.
-  function handleSubmitService(serviceData: Omit<Service, 'id'>) {
+  async function handleSubmitService(
+    serviceData: Omit<Service, 'id'>
+  ) {
 
-    // Comprobamos si existe un servicio que estamos editando.
-    if (editingService) {
+    try {
 
-      // Recorremos los servicios y sustituimos el que estamos editando.
-      const updatedServices = services.map((service) =>
-        service.id === editingService.id
-          ? { ...service, ...serviceData }
-          : service
-      )
+      // Indicamos que estamos guardando un servicio.
+      setIsSaving(true)
 
-      // Guardamos la lista actualizada.
-      handleSaveServices(updatedServices)
+      // Limpiamos posibles errores anteriores.
+      setError(null)
 
-    } else {
+      // Adaptamos los datos del formulario al formato del backend.
+      const servicePayload = {
+        name: serviceData.name,
+        description: serviceData.description,
+        duration: serviceData.duration,
+        price: serviceData.price,
 
-      // Calculamos un identificador superior a los existentes.
-      const newId = Math.max(0, ...services.map((service) => service.id)) + 1
-
-      // Construimos el nuevo servicio.
-      const newService: Service = {
-        id: newId,
-        ...serviceData,
+        // Convertimos el estado de texto en un booleano.
+        isActive: serviceData.status === 'Activo',
       }
 
-      // Añadimos el nuevo servicio al listado.
-      handleSaveServices([...services, newService])
+      // Comprobamos si estamos editando un servicio existente.
+      if (editingService) {
+
+        // Enviamos los cambios a PostgreSQL.
+        const updatedService = await updateService(
+          editingService.id,
+          servicePayload
+        )
+
+        // Actualizamos el servicio modificado en React.
+        setServices((currentServices) =>
+          currentServices.map((service) =>
+            service.id === updatedService.id
+              ? updatedService
+              : service
+          )
+        )
+
+      } else {
+
+        // Creamos el servicio directamente en PostgreSQL.
+        const newService = await createService(servicePayload)
+
+        // Incorporamos el servicio devuelto por el backend.
+        setServices((currentServices) => [
+          ...currentServices,
+          newService,
+        ])
+      }
+
+      // Cerramos el formulario solamente si el guardado funciona.
+      setIsFormOpen(false)
+
+      // Limpiamos el servicio seleccionado.
+      setEditingService(null)
+
+    } catch (error) {
+
+      // Mostramos el error si falla la operación.
+      setError(
+        error instanceof Error
+          ? error.message
+          : 'No se pudo guardar el servicio.'
+      )
+
+    } finally {
+
+      // Finalizamos el estado de guardado.
+      setIsSaving(false)
     }
-
-    // Cerramos el formulario después de guardar.
-    setIsFormOpen(false)
-
-    // Limpiamos el servicio seleccionado.
-    setEditingService(null)
   }
 
   // Cancela el formulario sin guardar los cambios.
@@ -119,48 +189,28 @@ function Servicios() {
     setEditingService(null)
   }
 
-  // Elimina un servicio solamente si no tiene reservas asociadas.
-  function handleDeleteService(service: Service) {
+    // Desactiva un servicio si no tiene reservas asociadas.
+  async function handleDeleteService(service: Service) {
 
-    // Recuperamos las reservas guardadas.
-    // Si todavía no existen, utilizamos las reservas iniciales.
-    const bookings = getStoredBookings() ?? initialBookings
-    // Comprobamos si alguna reserva utiliza este servicio.
-    const hasBookings = bookings.some((booking) => {
+    // Recuperamos las reservas reales desde PostgreSQL.
+    const bookings = await getBookings()
 
-      // Primero comprobamos la relación mediante el identificador.
-      if (booking.serviceId === service.id) {
-        return true
-      }
+    // Comprobamos si existe alguna reserva asociada al servicio.
+    const hasBookings = bookings.some(
+      (booking) => booking.serviceId === service.id
+    )
 
-      // Si es una reserva antigua sin serviceId,
-      // comprobamos la relación mediante el nombre.
-      if (
-        !booking.serviceId &&
-        booking.service === service.name
-      ) {
-        return true
-      }
-
-      // Si no existe ninguna coincidencia, permitimos continuar.
-      return false
-    })
-
-    // Si existen reservas asociadas, impedimos la eliminación.
+    // Si existen reservas asociadas, impedimos la desactivación.
     if (hasBookings) {
-
-      // Informamos al usuario del motivo.
       window.alert(
-        `No puedes eliminar "${service.name}" porque tiene reservas asociadas.`
+        `No puedes desactivar "${service.name}" porque tiene reservas asociadas.`
       )
-
-      // Detenemos la operación.
       return
     }
 
-    // Solicitamos confirmación antes de eliminar.
+    // Solicitamos confirmación antes de desactivar.
     const confirmed = window.confirm(
-      `¿Estás seguro de que quieres eliminar el servicio "${service.name}"?`
+      `¿Estás seguro de que quieres desactivar el servicio "${service.name}"?`
     )
 
     // Si el usuario cancela, detenemos la operación.
@@ -168,18 +218,68 @@ function Servicios() {
       return
     }
 
-    // Creamos una lista sin el servicio seleccionado.
-    const updatedServices = services.filter(
-      (item) => item.id !== service.id
-    )
+    try {
 
-    // Actualizamos React y guardamos los cambios.
-    handleSaveServices(updatedServices)
+      // Indicamos que estamos realizando una operación.
+      setIsSaving(true)
+
+      // Limpiamos errores anteriores.
+      setError(null)
+
+      // Solicitamos al backend la desactivación.
+      await deleteService(service.id)
+
+      // Actualizamos el estado local sin borrar el registro.
+      setServices((currentServices) =>
+        currentServices.map((item) =>
+          item.id === service.id
+            ? { ...item, status: 'Inactivo' }
+            : item
+        )
+      )
+
+    } catch (error) {
+
+      // Mostramos cualquier error devuelto por la API.
+      setError(
+        error instanceof Error
+          ? error.message
+          : 'No se pudo desactivar el servicio.'
+      )
+
+    } finally {
+
+      // Finalizamos el estado de operación.
+      setIsSaving(false)
+    }
   }
 
   return (
     <section className="space-y-6">
 
+      {/* Mensaje mientras recuperamos los servicios de PostgreSQL. */}
+      {isLoading && (
+        <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-700">
+          Cargando servicios...
+        </div>
+      )}
+
+      {/* Mensaje cuando ocurre un error con la API. */}
+      {error && (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+        >
+          {error}
+        </div>
+      )}
+
+      {/* Indicador de operaciones en curso. */}
+      {isSaving && (
+        <div className="text-sm text-slate-500">
+          Guardando cambios...
+        </div>
+      )}
       {/* Encabezado de la página. */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 
@@ -198,7 +298,8 @@ function Servicios() {
         <button
           type="button"
           onClick={handleOpenCreateForm}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-medium text-white transition hover:bg-blue-700"
+          disabled={isSaving || isLoading}
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Plus size={18} />
           Nuevo servicio
@@ -344,20 +445,22 @@ function Servicios() {
                     <button
                       type="button"
                       onClick={() => handleOpenEditForm(service)}
+                      disabled={isSaving}
                       className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-blue-600 transition hover:bg-blue-50"
                     >
                       <Pencil size={16} />
                       Editar
                     </button>
 
-                    {/* Boton para eliminar el servicio. */}
+                    {/* Botón para desactivar el servicio. */}
                     <button
                       type="button"
                       onClick={() => handleDeleteService(service)}
-                      className="inline-flex items-center gap-2 rounded-lg px-2 text-sm font-medium text-red-600 transition hover:bg-red-50"
-                      >
-                        <Trash2 size={16} />
-                        Eliminar
+                      disabled={isSaving || service.status === 'Inactivo'}
+                      className="inline-flex items-center gap-2 rounded-lg px-2 text-sm font-medium text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <Trash2 size={16} />
+                      {service.status === 'Activo' ? 'Desactivar' : 'Desactivado'}
                     </button>
                   </td>
 

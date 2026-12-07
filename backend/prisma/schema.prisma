@@ -27,6 +27,16 @@ enum UserRole {
 }
 
 // --------------------------------------------------
+// ESTADOS DE LAS RESERVAS
+// --------------------------------------------------
+
+enum BookingStatus {
+  CONFIRMED // Reserva confirmada.
+  PENDING   // Reserva pendiente.
+  CANCELLED // Reserva cancelada.
+}
+
+// --------------------------------------------------
 // EMPRESAS
 // --------------------------------------------------
 
@@ -56,9 +66,11 @@ model Company {
   // Fecha de última modificación.
   updatedAt DateTime @updatedAt
 
-  // Relación: una empresa puede tener muchos usuarios.
+  // Relaciones con los datos pertenecientes a la empresa.
   users User[]
   clients Client[]
+  services Service[]
+  bookings Booking[]
 }
 
 // --------------------------------------------------
@@ -133,7 +145,111 @@ model Client {
   // Relación obligatoria con la empresa.
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
+  // Reservas asociadas a este cliente.
+  bookings Booking[]
+
   // Índices para buscar clientes dentro de una empresa.
   @@index([companyId])
   @@index([companyId, name])
+}
+
+// --------------------------------------------------
+// SERVICIOS
+// --------------------------------------------------
+
+model Service {
+  // Identificador único generado por Prisma.
+  id String @id @default(cuid())
+
+  // Nombre del servicio.
+  name String
+
+  // Descripción del servicio.
+  description String
+
+  // Duración expresada en minutos.
+  duration Int
+
+  // Precio expresado en euros.
+  // Utilizamos Decimal para evitar imprecisiones monetarias.
+  price Decimal @db.Decimal(10, 2)
+
+  // Indica si el servicio está disponible.
+  isActive Boolean @default(true)
+
+  // Empresa propietaria del servicio.
+  companyId String
+
+  // Fechas de creación y actualización.
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relación obligatoria con la empresa.
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  // Reservas asociadas a este servicio.
+  bookings Booking[]
+
+  // Índices para localizar servicios por empresa.
+  @@index([companyId])
+  @@index([companyId, name])
+}
+
+// --------------------------------------------------
+// RESERVAS
+// --------------------------------------------------
+
+model Booking {
+  // Identificador único de la reserva.
+  id String @id @default(cuid())
+
+  // Cliente al que pertenece la reserva.
+  clientId String
+
+  // Servicio contratado.
+  serviceId String
+
+  // Datos históricos del cliente.
+  // Evitamos que un cambio de nombre altere reservas anteriores.
+  clientName String
+
+  // Datos históricos del servicio.
+  serviceName String
+
+  // Fecha de la reserva.
+  date DateTime
+
+  // Hora de la reserva en formato HH:mm.
+  time String
+
+  // Estado actual de la reserva.
+  status BookingStatus @default(PENDING)
+
+  // Duración del servicio en el momento de contratarlo.
+  duration Int
+
+  // Precio del servicio en el momento de contratarlo.
+  price Decimal @db.Decimal(10, 2)
+
+  // Empresa propietaria de la reserva.
+  companyId String
+
+  // Fechas de creación y actualización.
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relación con el cliente.
+  client Client @relation(fields: [clientId], references: [id], onDelete: Restrict)
+
+  // Relación con el servicio.
+  service Service @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+
+  // Relación con la empresa.
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  // Índices para optimizar las consultas.
+  @@index([companyId])
+  @@index([companyId, date])
+  @@index([clientId])
+  @@index([serviceId])
 }

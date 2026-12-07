@@ -1,36 +1,18 @@
-import { useState } from 'react'
 
-// Importamos el hook que permite navegar entre paginas.
+// Hooks para gestionar el estado y cargar las reservas.
+import { useEffect, useState } from 'react'
+
+// Navegación entre páginas.
 import { useNavigate } from 'react-router'
 
-// Importamos el tipo Booking.
+// Tipo de las reservas.
 import type { Booking } from '../types/booking'
 
-// Importamos los datos iniciales.
-import { initialBookings } from '../data/bookings'
+// Función para recuperar las reservas desde PostgreSQL.
+import { getBookings } from '../services/booking.service'
 
-// Importamos el tipo Client.
-import type { Client } from '../types/client'
-
-// Importamos el tipo Service.
-import type { Service } from '../types/service'
-
-// Importamos los datos iniciales de servicios.
-import { initialServices } from '../data/services'
-
-// Importamos las funciones para recuperar los datos.
-import { getStoredClients } from '../services/clientStorage'
-import { getStoredServices } from '../services/serviceStorage'
-
-// Importamos la función que recupera las reservas
-// y relaciona sus clientes y servicios.
-import { getBookingsWithRelations } from '../services/bookingStorage'
-
-// Importamos los iconos de navegación.
-import {
-  ChevronLeft,
-  ChevronRight,
-} from 'lucide-react'
+// Iconos del calendario.
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 
 
 // Definimos los tipos de visualizacion disponibles.
@@ -72,25 +54,39 @@ function Calendario() {
   // Fecha de referencia para calcular la semana que estamos visualizando.
   const [selectedDate, setSelectedDate] = useState(today)
 
-  // Recuperamos los clientes registrados.
-  const [clients] = useState<Client[]>(
-    () => getStoredClients() ?? []
-  )
+  // Guardamos las reservas recuperadas desde PostgreSQL.
+  const [bookings, setBookings] = useState<Booking[]>([])
 
-  // Recuperamos los servicios registrados.
-  const [services] = useState<Service[]>(
-    () => getStoredServices() ?? initialServices
-  )
+  // Controlamos si las reservas todavía se están cargando.
+  const [isLoading, setIsLoading] = useState(true)
 
-  // Recuperamos las reservas y relacionamos sus datos.
-  const [bookings] = useState<Booking[]>(() =>
-    getBookingsWithRelations(
-      clients,
-      services,
-      initialBookings
-    )
-  )
+  // Guardamos posibles errores de comunicación con la API.
+  const [error, setError] = useState<string | null>(null)
 
+  // Recuperamos las reservas cuando se muestra el calendario.
+  useEffect(() => {
+    async function loadBookings() {
+      try {
+        // Solicitamos las reservas al backend.
+        const loadedBookings = await getBookings()
+
+        // Actualizamos el estado del calendario.
+        setBookings(loadedBookings)
+      } catch (error) {
+        // Guardamos el mensaje si falla la petición.
+        setError(
+          error instanceof Error
+            ? error.message
+            : 'No se pudieron cargar las reservas.'
+        )
+      } finally {
+        // Finalizamos el estado de carga.
+        setIsLoading(false)
+      }
+    }
+
+    loadBookings()
+  }, [])
   // Guardamos la reserva que el usuario selecciona en el calendario.
   // null significa que todavia no hay ninguna reserva seleccionada.
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null)
@@ -238,6 +234,26 @@ function Calendario() {
           Consulta y organiza las citas de tu negocio.
         </p>
       </div>
+
+      {/* Estado de carga de las reservas */}
+      {isLoading && (
+        <div
+          role="status"
+          className="mb-4 rounded-lg bg-blue-50 p-4 text-sm text-blue-700"
+        >
+          Cargando reservas desde PostgreSQL...
+        </div>
+      )}
+
+      {/* Mensaje si ocurre un error al recuperar las reservas */}
+      {error && (
+        <div
+          role="alert"
+          className="mb-4 rounded-lg bg-red-50 p-4 text-sm text-red-700"
+        >
+          No se pudieron cargar las reservas: {error}
+        </div>
+      )}
 
       {/* Contenedor principal */}
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">

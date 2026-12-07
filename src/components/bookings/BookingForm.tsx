@@ -13,12 +13,6 @@ import type { Client } from '../../types/client'
 // Importamos el tipo Service.
 import type { Service } from '../../types/service'
 
-// Importamos los servicios iniciales.
-import { initialServices } from '../../data/services'
-
-// Importamos la función que recupera los servicios guardados.
-import { getStoredServices } from '../../services/serviceStorage'
-
 // Propiedades que recibirá nuestro formulario.
 type BookingFormProps = {
   // Envía los datos de la reserva al componente padre.
@@ -96,14 +90,9 @@ function BookingForm({
       )
     : undefined
 
-  // Recuperamos los servicios guardados en localStorage.
-  const storedServices = getStoredServices()
-
   // Utilizamos los servicios recibidos desde el componente padre.
-  // Si no hay ninguno, recurrimos a localStorage o a los iniciales.
-  const servicesToUse = existingServices.length > 0
-    ? existingServices
-    : storedServices ?? initialServices
+  // Estos servicios proceden de la API y de PostgreSQL.
+  const servicesToUse = existingServices
 
   // Buscamos el servicio de la reserva que estamos editando.
   // Primero utilizamos serviceId y, si es una reserva antigua,
@@ -139,7 +128,7 @@ function BookingForm({
 
   // Obtenemos el servicio seleccionado actualmente.
   const selectedService = servicesToUse.find(
-    (item) => item.id === Number(serviceId)
+    (item) => item.id === serviceId
   )
 
 

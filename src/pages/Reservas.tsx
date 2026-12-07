@@ -7,13 +7,13 @@ import { CalendarDays, Clock, Users, Search, Plus, Trash2, } from 'lucide-react'
 
 import type { Booking, BookingStatus } from '../types/booking'
 
-import { initialBookings } from '../data/bookings'
-
+// Importamos las funciones para gestionar reservas desde PostgreSQL.
 import {
-  getBookingsWithRelations,
-  saveBookings,
-
-} from '../services/bookingStorage'
+  getBookings,
+  createBooking,
+  updateBooking,
+  deleteBooking,
+} from '../services/booking.service'
 
 import BookingForm from '../components/bookings/BookingForm'
 
@@ -27,14 +27,11 @@ import type { Client } from '../types/client'
 // Importamos el tipo Service.
 import type { Service } from '../types/service'
 
-// Importamos los servicios iniciales.
-import { initialServices } from '../data/services'
+// Importamos la función para recuperar los servicios desde el backend.
+import { getServices } from '../services/service.service'
 
-// Importamos la función para recuperar los servicios guardados.
-import { getStoredServices } from '../services/serviceStorage'
-
-// Importamos las funciones para recuperar los clientes guardados.
-import { getStoredClients } from '../services/clientStorage'
+// Importamos la función para recuperar los clientes desde el backend.
+import { getClients } from '../services/client.service'
 
 // Devuelve los estilos visuales según el estado.
 function getStatusStyles(status: BookingStatus) {
@@ -64,46 +61,114 @@ function Reservas() {
   const [returnToCalendar, setReturnToCalendar] = useState(
     () => searchParams.get('origen') === 'calendario'
   )
-  // Recuperamos primero los clientes registrados.
-  // Necesitamos tenerlos disponibles antes de cargar las reservas.
-  const [clients] = useState<Client[]>(() => {
-    return getStoredClients() ?? []
-  })
+  // Guardamos los clientes recuperados desde el backend.
+  const [clients, setClients] = useState<Client[]>([])
 
-  // Recuperamos los servicios registrados en la aplicación.
-  const [services] = useState<Service[]>(() => {
-    // Si existen servicios guardados, los recuperamos.
-    // Si todavía no hay datos guardados, utilizamos los iniciales.
-    return getStoredServices() ?? initialServices
-  })
+  // Controlamos si todavía estamos cargando los clientes.
+  const [isClientsLoading, setIsClientsLoading] = useState(true)
 
-  // Cargamos las reservas y relacionamos sus clientes y servicios.
-  const [bookings, setBookings] = useState<Booking[]>(() =>
-    getBookingsWithRelations(clients, services, initialBookings)
-  )
+  // Guardamos posibles errores al recuperar los clientes.
+  const [clientsError, setClientsError] = useState<string | null>(null)
 
-  // Buscamos la reserva solicitada en la direccion URL.
-  const bookingToEdit = bookingIdParam
-    ? bookings.find((booking) => booking.id === Number(bookingIdParam))
-    : undefined
-
-  // Guardamos las reservas cuando cambian sus datos.
+  // Recuperamos los clientes desde la API cuando se carga la página.
   useEffect(() => {
+    async function loadClients() {
+      try {
+        // Solicitamos los clientes al backend.
+        const clientsData = await getClients()
 
-    // Persistimos las reservas en localStorage.
-    saveBookings(bookings)
+        // Guardamos los clientes recibidos.
+        setClients(clientsData)
+      } catch (error) {
+        // Guardamos el mensaje si falla la petición.
+        setClientsError(
+          error instanceof Error
+            ? error.message
+            : 'No se pudieron cargar los clientes.'
+        )
+      } finally {
+        // Finalizamos el estado de carga.
+        setIsClientsLoading(false)
+      }
+    }
 
-  }, [bookings])
+    loadClients()
+  }, [])
+
+  // Guardamos los servicios recuperados desde el backend.
+  const [services, setServices] = useState<Service[]>([])
+
+  // Controlamos si todavía estamos cargando los servicios.
+  const [isServicesLoading, setIsServicesLoading] = useState(true)
+
+  // Guardamos posibles errores al recuperar los servicios.
+  const [servicesError, setServicesError] = useState<string | null>(null)
+
+  // Recuperamos los servicios desde la API cuando se carga la página.
+  useEffect(() => {
+    async function loadServices() {
+      try {
+        // Solicitamos los servicios al backend.
+        const servicesData = await getServices()
+
+        // Guardamos los servicios recibidos.
+        setServices(servicesData)
+      } catch (error) {
+        // Mostramos un mensaje si falla la petición.
+        setServicesError(
+          error instanceof Error
+            ? error.message
+            : 'No se pudieron cargar los servicios.'
+        )
+      } finally {
+        // Finalizamos el estado de carga.
+        setIsServicesLoading(false)
+      }
+    }
+
+    loadServices()
+  }, [])
+  // Guardamos las reservas recuperadas desde PostgreSQL.
+  const [bookings, setBookings] = useState<Booking[]>([])
+
+  // Controlamos si todavía estamos cargando las reservas.
+  const [isBookingsLoading, setIsBookingsLoading] = useState(true)
+
+  // Guardamos posibles errores al recuperar las reservas.
+  const [bookingsError, setBookingsError] = useState<string | null>(null)
+
+  // Recuperamos las reservas desde la API al entrar en la página.
+  useEffect(() => {
+    async function loadBookings() {
+      try {
+        // Solicitamos las reservas al backend.
+        const bookingsData = await getBookings()
+
+        // Guardamos las reservas recibidas.
+        setBookings(bookingsData)
+      } catch (error) {
+        // Guardamos el mensaje si falla la petición.
+        setBookingsError(
+          error instanceof Error
+            ? error.message
+            : 'No se pudieron cargar las reservas.'
+        )
+      } finally {
+        // Finalizamos el estado de carga.
+        setIsBookingsLoading(false)
+      }
+    }
+
+    loadBookings()
+  }, [])
 
 
   // Controla si mostramos el formulario.
-  const [isFormOpen, setIsFormOpen] = useState(Boolean(bookingToEdit))
+  const [isFormOpen, setIsFormOpen] = useState(false)
 
   // Guarda la reserva que estamos editando.
   // Si es null, estamos creando una reserva nueva.
-  const [editingBooking, setEditingBooking] = useState<Booking | null>(
-    bookingToEdit ?? null
-  )
+  const [editingBooking, setEditingBooking] = useState<Booking | null>(null)
 
   // Texto introducido en el buscador.
   const [searchTerm, setSearchTerm] = useState('')
@@ -129,62 +194,87 @@ function Reservas() {
 
     return matchesSearch && matchesStatus
   })
-  
-  // Añade una nueva reserva a la lista.
-  function handleSaveBooking(newBooking: Omit<Booking, 'id'>) {
+  // Crea una nueva reserva en PostgreSQL.
+  async function handleSaveBooking(
+    newBooking: Omit<Booking, 'id'>
+  ) {
+    try {
+      // Enviamos los datos a la API y esperamos la reserva creada.
+      const createdBooking = await createBooking(newBooking)
 
-    setBookings((currentBookings) => {
-
-      // Calculamos el siguiente identificador disponible.
-      const nextId =
-        Math.max(0, ...currentBookings.map((booking) => booking.id)) + 1
-
-      // Añadimos la nueva reserva.
-      return [
+      // Incorporamos la reserva devuelta por el backend a la tabla.
+      setBookings((currentBookings) => [
         ...currentBookings,
-        {
-          ...newBooking,
-          id: nextId,
-        },
-      ]
-    })
+        createdBooking,
+      ])
 
-    // Cerramos el formulario después de guardar.
-    setIsFormOpen(false)
+      // Cerramos el formulario después de guardar correctamente.
+      setIsFormOpen(false)
 
-    setToast({
-      message: 'Reserva creada correctamente',
-      type: 'success',
-    })
+      // Mostramos una notificación de éxito.
+      setToast({
+        message: 'Reserva creada correctamente',
+        type: 'success',
+      })
+    } catch (error) {
+      // Mostramos el error si falla la petición al backend.
+      setToast({
+        message:
+          error instanceof Error
+            ? error.message
+            : 'No se pudo crear la reserva.',
+        type: 'error',
+      })
+    }
   }
 
   // Actualiza los datos de una reserva existente.
-  function handleUpdateBooking(updatedData: Omit<Booking, 'id'>) {
+  // Actualiza una reserva existente en PostgreSQL.
+  async function handleUpdateBooking(updatedData: Omit<Booking, 'id'>) {
 
+    // Comprobamos que existe una reserva seleccionada.
     if (!editingBooking) return
 
-    setBookings((currentBookings) =>
-      currentBookings.map((booking) =>
-        booking.id === editingBooking.id
-          ? {
-              ...updatedData,
-              id: editingBooking.id,
-            }
-          : booking
+    try {
+      // Enviamos los cambios a la API y esperamos la respuesta.
+      const updatedBooking = await updateBooking(
+        editingBooking.id,
+        updatedData
       )
-    )
 
-    // Cerramos el formulario y limpiamos la edición.
-    setIsFormOpen(false)
-    setEditingBooking(null)
+      // Actualizamos la reserva en el estado de React.
+      setBookings((currentBookings) =>
+        currentBookings.map((booking) =>
+          booking.id === updatedBooking.id
+            ? updatedBooking
+            : booking
+        )
+      )
 
-    setToast({
-      message: 'Reserva actualizada correctamente',
-      type: 'success',
-    })
-    // Si la edicion comenzo desde el calendario, regresamos a el.
-    if (returnToCalendar) {
-      navigate('/calendario')
+      // Cerramos el formulario y limpiamos la edición.
+      setIsFormOpen(false)
+      setEditingBooking(null)
+
+      // Mostramos una notificación de éxito.
+      setToast({
+        message: 'Reserva actualizada correctamente',
+        type: 'success',
+      })
+
+      // Si venimos del calendario, regresamos a él.
+      if (returnToCalendar) {
+        navigate('/calendario')
+      }
+
+    } catch (error) {
+      // Informamos si falla la actualización en el backend.
+      setToast({
+        message:
+          error instanceof Error
+            ? error.message
+            : 'No se pudo actualizar la reserva.',
+        type: 'error',
+      })
     }
   }
 
@@ -193,40 +283,92 @@ function Reservas() {
     setEditingBooking(booking)
     setIsFormOpen(true)
   }
-  // Comprueba si hemos llegado desde el calendario para editar una reserva.
+  // Gestiona la edición solicitada desde la URL.
   useEffect(() => {
-    // Si la URL no contiene un identificador, no hacemos nada.
+    // Si no hay identificador, no necesitamos hacer nada.
     if (!bookingIdParam) return
 
-    // Eliminamos el parámetro de la URL para evitar repetir la acción.
+    // Esperamos a que termine la carga de reservas.
+    if (isBookingsLoading) return
+
+    // Buscamos la reserva solicitada.
+    const booking = bookings.find(
+      (item) => item.id === bookingIdParam
+    )
+
+    if (booking) {
+      // Guardamos la reserva que queremos editar.
+      setEditingBooking(booking)
+
+      // Abrimos el formulario.
+      setIsFormOpen(true)
+
+      // Conservamos el origen de la navegación.
+      setReturnToCalendar(searchParams.get('origen') === 'calendario')
+    } else {
+      // Avisamos si no encontramos la reserva.
+      setToast({
+        message: 'No se encontró la reserva que quieres editar.',
+        type: 'error',
+      })
+    }
+
+    // Eliminamos los parámetros de la URL después de procesarlos.
     setSearchParams((currentParams) => {
       const nextParams = new URLSearchParams(currentParams)
-      // Eliminamos el identificador de la reserva.
+
       nextParams.delete('editar')
-      // Eliminamos tambien el origen de la navegacion.
       nextParams.delete('origen')
+
       return nextParams
     }, { replace: true })
-  }, [bookingIdParam, setSearchParams])
 
-  // Elimina una reserva de la lista.
-  function handleDeleteBooking(id: number) {
-
-    // Pedimos confirmación antes de eliminar.
+  }, [
+    bookingIdParam,
+    bookings,
+    isBookingsLoading,
+    searchParams,
+    setSearchParams,
+  ])
+  // Cancela una reserva en PostgreSQL.
+  async function handleDeleteBooking(id: string) {
+    // Pedimos confirmación antes de cancelar.
     const confirmed = window.confirm(
-      '¿Estás seguro de que quieres eliminar esta reserva?'
+      '¿Estás seguro de que quieres cancelar esta reserva?'
     )
 
+    // Si el usuario no confirma, detenemos la operación.
     if (!confirmed) return
 
-    // Conservamos todas las reservas excepto la seleccionada.
-    setBookings((currentBookings) =>
-      currentBookings.filter((booking) => booking.id !== id)
-    )
-    setToast({
-      message: 'Reserva eliminada correctamente',
-      type: 'success',
-    })
+    try {
+      // Enviamos la petición al backend.
+      await deleteBooking(id)
+
+      // Actualizamos la reserva en la interfaz.
+      // No la eliminamos: cambiamos su estado a Cancelada.
+      setBookings((currentBookings) =>
+        currentBookings.map((booking) =>
+          booking.id === id
+            ? { ...booking, status: 'Cancelada' }
+            : booking
+        )
+      )
+
+      // Mostramos una notificación de éxito.
+      setToast({
+        message: 'Reserva cancelada correctamente',
+        type: 'success',
+      })
+    } catch (error) {
+      // Mostramos el error si falla la petición.
+      setToast({
+        message:
+          error instanceof Error
+            ? error.message
+            : 'No se pudo cancelar la reserva.',
+        type: 'error',
+      })
+    }
   }
 
   return (
@@ -242,6 +384,55 @@ function Reservas() {
           Consulta y administra todas las reservas de tus clientes.
         </p>
       </div>
+      {/* Estado de carga de los servicios */}
+      {isServicesLoading && (
+        <p className="mb-4 text-sm text-slate-500">
+          Cargando servicios...
+        </p>
+      )}
+
+      {/* Error al recuperar los servicios */}
+      {servicesError && (
+        <p
+          role="alert"
+          className="mb-4 rounded-xl bg-red-50 p-4 text-sm text-red-700"
+        >
+          {servicesError}
+        </p>
+      )}
+      {/* Estado de carga de las reservas */}
+      {isBookingsLoading && (
+        <p className="mb-4 text-sm text-slate-500">
+          Cargando reservas...
+        </p>
+      )}
+
+      {/* Error al recuperar las reservas */}
+      {bookingsError && (
+        <p
+          role="alert"
+          className="mb-4 rounded-xl bg-red-50 p-4 text-sm text-red-700"
+        >
+          {bookingsError}
+        </p>
+      )}
+
+      {/* Estado de carga de los clientes */}
+      {isClientsLoading && (
+        <p className="mb-4 text-sm text-slate-500">
+          Cargando clientes...
+        </p>
+      )}
+
+      {/* Error al recuperar los clientes */}
+      {clientsError && (
+        <p
+          role="alert"
+          className="mb-4 rounded-xl bg-red-50 p-4 text-sm text-red-700"
+        >
+          {clientsError}
+        </p>
+      )}
 
       {/* Indicadores rápidos */}
       <div className="mb-8 grid grid-cols-1 gap-6 sm:grid-cols-3">
