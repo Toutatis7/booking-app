@@ -46,14 +46,24 @@ export const createServiceSchema = z.object({
 // VALIDACIÓN PARA MODIFICAR SERVICIOS
 // --------------------------------------------------
 
-// Permitimos modificar uno o varios campos,
-// pero exigimos que se envíe al menos uno.
-export const updateServiceSchema = createServiceSchema
-  .partial()
-  .refine(
-    (data) => Object.keys(data).length > 0,
-    'Debes proporcionar al menos un campo para modificar',
-  )
+// Cada campo es opcional durante una modificación.
+// No reutilizamos el valor predeterminado de isActive.
+export const updateServiceSchema = z.object({
+
+  name: createServiceSchema.shape.name.optional(),
+
+  description: createServiceSchema.shape.description.optional(),
+
+  duration: createServiceSchema.shape.duration.optional(),
+
+  price: createServiceSchema.shape.price.optional(),
+
+  isActive: z.boolean().optional(),
+
+}).strict().refine(
+  (data) => Object.keys(data).length > 0,
+  'Debes proporcionar al menos un campo para modificar',
+)
 
 // --------------------------------------------------
 // TIPOS TYPESCRIPT

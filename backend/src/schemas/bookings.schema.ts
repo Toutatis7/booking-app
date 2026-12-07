@@ -48,19 +48,28 @@ export const createBookingSchema = z.object({
 
 }).strict()
 
-// --------------------------------------------------
-// VALIDACIÓN PARA MODIFICAR RESERVAS
-// --------------------------------------------------
+export const updateBookingSchema = z.object({
 
-// Permitimos modificar uno o varios campos,
-// pero exigimos que se envíe al menos uno.
-export const updateBookingSchema = createBookingSchema
-  .partial()
-  .refine(
-    (data) => Object.keys(data).length > 0,
-    'Debes proporcionar al menos un campo para modificar',
-  )
+  // Todos los campos son opcionales al modificar.
+  clientId: createBookingSchema.shape.clientId.optional(),
 
+  serviceId: createBookingSchema.shape.serviceId.optional(),
+
+  date: createBookingSchema.shape.date.optional(),
+
+  time: createBookingSchema.shape.time.optional(),
+
+  // No heredamos el valor predeterminado PENDING.
+  status: z.enum([
+    'CONFIRMED',
+    'PENDING',
+    'CANCELLED',
+  ]).optional(),
+
+}).strict().refine(
+  (data) => Object.keys(data).length > 0,
+  'Debes proporcionar al menos un campo para modificar',
+)
 // --------------------------------------------------
 // TIPOS TYPESCRIPT
 // --------------------------------------------------
