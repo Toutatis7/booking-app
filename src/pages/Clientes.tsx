@@ -462,9 +462,9 @@ function Clientes() {
                     </td>
 
                     <td className="px-6 py-4 text-sm text-slate-600">
-                      {new Date(
-                        `${client.createdAt}T00:00:00`
-                      ).toLocaleDateString('es-ES')}
+                      {client.createdAt
+                        ? new Date(client.createdAt).toLocaleDateString('es-ES')
+                        : 'Sin fecha'}
                     </td>
 
                     {/* Acciones disponibles para cada cliente. */}

@@ -1,4 +1,6 @@
 
+import { lazy, Suspense } from 'react'
+
 import {
   BrowserRouter,
   Routes,
@@ -15,18 +17,20 @@ import { AuthProvider } from './context/AuthContext'
 import ProtectedRoute from './components/auth/ProtectedRoute'
 
 // Página de inicio de sesión.
-import Login from './pages/Login'
+const Login = lazy(() => import('./pages/Login'))
 
 // Componente temporal para probar la conexión con Express.
-import ApiConnectionTest from './components/ApiConnectionTest'
+const ApiConnectionTest = lazy(
+  () => import('./components/ApiConnectionTest')
+)
 
 // Páginas de la aplicación.
-import Dashboard from './pages/Dashboard'
-import Calendario from './pages/Calendario'
-import Reservas from './pages/Reservas'
-import Clientes from './pages/Clientes'
-import Servicios from './pages/Servicios'
-import Configuracion from './pages/Configuracion'
+const Dashboard = lazy(() => import('./pages/Dashboard'))
+const Calendario = lazy(() => import('./pages/Calendario'))
+const Reservas = lazy(() => import('./pages/Reservas'))
+const Clientes = lazy(() => import('./pages/Clientes'))
+const Servicios = lazy(() => import('./pages/Servicios'))
+const Configuracion = lazy(() => import('./pages/Configuracion'))
 
 function App() {
   return (
@@ -36,58 +40,67 @@ function App() {
 
       <BrowserRouter>
 
-        <Routes>
+        <Suspense
+          fallback={
+            <div className="flex min-h-screen items-center justify-center">
+              <p className="text-sm text-slate-500">
+                Cargando aplicación...
+              </p>
+            </div>
+          }
+        >
+          <Routes>
 
-          {/* ----------------------------------------- */}
-          {/* RUTA PÚBLICA                              */}
-          {/* ----------------------------------------- */}
+            {/* ----------------------------------------- */}
+            {/* RUTA PÚBLICA                              */}
+            {/* ----------------------------------------- */}
 
-          {/* El usuario puede acceder sin autenticarse. */}
-          <Route
-            path="/login"
-            element={<Login />}
-          />
+            {/* El usuario puede acceder sin autenticarse. */}
+            <Route
+              path="/login"
+              element={<Login />}
+            />
 
-          {/* ----------------------------------------- */}
-          {/* RUTAS PRIVADAS                            */}
-          {/* ----------------------------------------- */}
+            {/* ----------------------------------------- */}
+            {/* RUTAS PRIVADAS                            */}
+            {/* ----------------------------------------- */}
 
-          {/* Todas las rutas interiores requieren sesión. */}
-          <Route element={<ProtectedRoute />}>
+            {/* Todas las rutas interiores requieren sesión. */}
+            <Route element={<ProtectedRoute />}>
 
-            {/* Layout común de las páginas privadas. */}
-            <Route element={<DashboardLayout />}>
+              {/* Layout común de las páginas privadas. */}
+              <Route element={<DashboardLayout />}>
 
-              {/* Página principal */}
-              <Route path="/" element={<Dashboard />} />
+                {/* Página principal */}
+                <Route path="/" element={<Dashboard />} />
 
-              {/* Calendario */}
-              <Route path="/calendario" element={<Calendario />} />
+                {/* Calendario */}
+                <Route path="/calendario" element={<Calendario />} />
 
-              {/* Gestión de reservas */}
-              <Route path="/reservas" element={<Reservas />} />
+                {/* Gestión de reservas */}
+                <Route path="/reservas" element={<Reservas />} />
 
-              {/* Gestión de clientes */}
-              <Route path="/clientes" element={<Clientes />} />
+                {/* Gestión de clientes */}
+                <Route path="/clientes" element={<Clientes />} />
 
-              {/* Gestión de servicios */}
-              <Route path="/servicios" element={<Servicios />} />
+                {/* Gestión de servicios */}
+                <Route path="/servicios" element={<Servicios />} />
 
-              {/* Configuración */}
-              <Route path="/configuracion" element={<Configuracion />} />
+                {/* Configuración */}
+                <Route path="/configuracion" element={<Configuracion />} />
 
-              {/* Prueba temporal de conexión con el backend */}
-              <Route
-                path="/conexion-backend"
-                element={<ApiConnectionTest />}
-              />
+                {/* Prueba temporal de conexión con el backend */}
+                <Route
+                  path="/conexion-backend"
+                  element={<ApiConnectionTest />}
+                />
+
+              </Route>
 
             </Route>
 
-          </Route>
-
-        </Routes>
-
+          </Routes>
+        </Suspense>
       </BrowserRouter>
 
     </AuthProvider>
